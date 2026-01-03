@@ -1,0 +1,29 @@
+name: Nightly Drift Detection
+on:
+  schedule:
+    - cron: '0 0 * * *' # Midnight UTC
+
+jobs:
+  detect-drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - uses: hashicorp/setup-terraform@v2
+
+      - name: Terraform Init
+        run: terraform init
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+
+      - name: Check for Drift
+        id: plan
+        run: terraform plan -detailed-exitcode -refresh-only
+        continue-on-error: true
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+
+      - name: Alert
+        if: steps.plan.outputs.exitcode == 2
+        run: echo "::error::Drift Detected! Infrastructure does not match code."

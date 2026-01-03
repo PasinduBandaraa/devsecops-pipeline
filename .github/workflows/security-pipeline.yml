@@ -1,0 +1,50 @@
+name: DevSecOps Pipeline
+
+on: [push, pull_request]
+
+permissions:
+  checks: write
+  pull-requests: write
+  contents: read
+
+jobs:
+  # JOB 1: Detect Secrets (TruffleHog)
+  secrets-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v3
+        with:
+          fetch-depth: 0
+
+      - name: TruffleHog OSS
+        uses: trufflesecurity/trufflehog@main
+        with:
+          path: ./
+          base: "${{ github.event.repository.default_branch }}"
+          head: HEAD
+          extra_args: --debug --only-verified
+
+  # JOB 2: Infrastructure Security (Checkov)
+  iac-scan:
+    needs: secrets-scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v3
+
+      - name: Run Checkov with Custom Policies
+        id: checkov
+        uses: bridgecrewio/checkov-action@master
+        with:
+          directory: .
+          external_checks_dir: ./custom_checks
+          soft_fail: true # We set true initially to generate the report
+          output_format: cli,junitxml
+          output_file_path: console,results.xml
+
+      - name: Publish Test Results
+        uses: EnricoMi/publish-unit-test-result-action@v2
+        if: always()
+        with:
+          files: results.xml

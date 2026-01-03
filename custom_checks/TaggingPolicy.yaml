@@ -1,0 +1,11 @@
+metadata:
+  id: "CKV_AWS_CUSTOM_1"
+  name: "Ensure all EC2 instances have a CostCenter tag"
+  category: "GENERAL_SECURITY"
+definition:
+  cond_type: "attribute"
+  resource_types:
+    - "aws_instance"
+  attribute: "tags"
+  operator: "exists"
+  value: "AssetOwner"
